@@ -1,6 +1,7 @@
 package sharer
 
 import (
+	"image"
 	"math"
 
 	"github.com/rodrigogaraujo/lanhop/internal/edge"
@@ -164,6 +165,7 @@ func (s *Sharer) observeKeysAndButtons(captured event.Event) {
 	pressed := captured.Value == event.KeyPressed
 	s.ownEdges.Button(captured.Code, pressed)
 	s.remoteEdges.Button(captured.Code, pressed)
+	s.monitorEdges.Button(captured.Code, pressed)
 	if captured.Code == event.ButtonLeft && !pressed {
 		s.endDrag()
 	}
@@ -179,17 +181,27 @@ func (s *Sharer) watchOwnScreen(captured event.Event) error {
 	}
 	moved := s.moved.take()
 	screen, tellsTheCursor := s.capture.(CursorCapture)
-	if moved == (movement{}) || !tellsTheCursor || s.layout() == nil {
+	desk := s.layout()
+	if moved == (movement{}) || !tellsTheCursor || desk == nil {
 		return nil
 	}
 	x, y, desktop, known := screen.Cursor()
 	if !known {
 		return nil
 	}
-	s.ownEdges.SetBounds(desktop)
-	s.armForTheDrag(s.ownEdges)
-	if crossing, pushedThrough := s.ownEdges.Move(s.now(), x, y, moved.dx, moved.dy); pushedThrough {
-		return s.cross(crossing)
+	watcher := s.ownEdges
+	if len(desk.Monitors) > 0 {
+		m, ok := desk.Monitors.At(s.edges.Name, image.Pt(x, y))
+		if !ok {
+			return nil
+		}
+		desktop = m.Bounds()
+		watcher = s.monitorEdges
+	}
+	watcher.SetBounds(desktop)
+	s.armForTheDrag(watcher)
+	if crossing, pushedThrough := watcher.Move(s.now(), x, y, moved.dx, moved.dy); pushedThrough {
+		return s.cross(desk, crossing, image.Pt(x, y))
 	}
 	return nil
 }
@@ -199,30 +211,59 @@ func (s *Sharer) endReport() error {
 	if s.remoteCursor == nil || moved == (movement{}) {
 		return s.sendUnsent()
 	}
-	s.remoteCursor.move(moved, s.edges.Speed)
+	desk := s.layout()
+	watcher := s.remoteEdges
+	var x, y int
+	var monitor layout.Monitor
+	var extra image.Point
+	if desk != nil && !desk.Monitors.Desktop(s.nameOfFocused()).Empty() {
+		var p image.Point
+		monitor, p, extra = s.remoteCursor.moveOn(desk.Monitors, s.nameOfFocused(), moved, s.edges.Speed)
+		watcher = s.monitorEdges
+		watcher.SetBounds(monitor.Bounds())
+		x, y = p.X, p.Y
+	} else {
+		s.remoteCursor.move(moved, s.edges.Speed)
+		x, y = s.remoteCursor.at()
+	}
+	s.armForTheDrag(watcher)
+	crossing, pushedThrough := watcher.Move(s.now(), x, y, moved.dx, moved.dy)
+	onlyMotion := len(s.unsent) == 0
 	s.unsent = append(s.remoteCursor.position(), s.unsent...)
+	if pushedThrough && watcher == s.monitorEdges && !crossing.Dragging && onlyMotion &&
+		s.returnAtEdge(desk.Monitors, monitor, image.Pt(x, y), extra, crossing.Side) {
+		return nil
+	}
 	if err := s.sendUnsent(); err != nil || s.remoteCursor == nil {
 		return err
 	}
-	x, y := s.remoteCursor.at()
-	s.armForTheDrag(s.remoteEdges)
-	if crossing, pushedThrough := s.remoteEdges.Move(s.now(), x, y, moved.dx, moved.dy); pushedThrough {
-		return s.cross(crossing)
+	if pushedThrough {
+		return s.cross(desk, crossing, image.Pt(x, y))
 	}
 	return nil
 }
 
-func (s *Sharer) cross(crossing edge.Crossing) error {
-	desk := s.layout()
+func (s *Sharer) cross(desk *layout.Layout, crossing edge.Crossing, p image.Point) error {
 	if desk == nil || s.focusedIsANamesakeOfThisMachine() {
 		return nil
 	}
 	from := s.nameOfFocused()
 	neighbour, found := desk.Neighbour(from, onTheDesk(crossing.Side))
-	if !found {
+	arrival := acrossFrom(crossing)
+	if len(desk.Monitors) > 0 {
+		m, ok := desk.Monitors.At(from, p)
+		if !ok {
+			return nil
+		}
+		target, entry, ok := desk.Monitors.Across(m, p, crossing.Side)
+		if !ok || target.Machine == from {
+			return nil
+		}
+		neighbour = target.Machine
+		arrival = monitorArrival(desk.Monitors, s.edges.Name, target, entry)
+	} else if !found {
 		return nil
 	}
-	arrival := acrossFrom(crossing)
 	if neighbour == s.edges.Name {
 		if crossing.Dragging && !s.dragMayEnter(neighbour, s.announcedHere()) {
 			return nil

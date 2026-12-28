@@ -80,6 +80,15 @@ func (c *Capture) GiveBack() error {
 	return nil
 }
 
+// GiveBackAt receives a point already bounded by the mapped display.
+func (c *Capture) GiveBackAt(x, y int) {
+	c.state.Lock()
+	defer c.state.Unlock()
+	if !c.closed {
+		c.hold.letGoAt(Point{X: float64(x), Y: float64(y)})
+	}
+}
+
 func (c *Capture) LeftHeldUntilRealUp() {
 	c.translator.leftHeldUntilRealUp()
 }

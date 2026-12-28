@@ -23,7 +23,8 @@ const (
 var page []byte
 
 type arrangement struct {
-	Rows [][]string `json:"rows"`
+	Monitors layout.Monitors `json:"monitors,omitempty"`
+	Rows     [][]string      `json:"rows"`
 }
 
 type view struct {
@@ -33,9 +34,10 @@ type view struct {
 }
 
 type desk struct {
-	Own      string   `json:"own"`
-	Machines []string `json:"machines"`
-	Comments bool     `json:"comments"`
+	Monitors layout.Monitors `json:"monitors,omitempty"`
+	Own      string          `json:"own"`
+	Machines []string        `json:"machines"`
+	Comments bool            `json:"comments"`
 	view
 }
 
@@ -86,6 +88,7 @@ func (e Editor) showDesk(response http.ResponseWriter, _ *http.Request) {
 	default:
 		answer(response, http.StatusOK, desk{
 			Own:      e.Own,
+			Monitors: written.Monitors,
 			Machines: e.machines(),
 			Comments: written.HasComments(),
 			view:     e.look(written.Rows()),
@@ -93,18 +96,18 @@ func (e Editor) showDesk(response http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-func arrangementIn(response http.ResponseWriter, request *http.Request) (rows [][]string, understood bool) {
+func arrangementIn(response http.ResponseWriter, request *http.Request) (arrangement, bool) {
 	var sent arrangement
 	if err := json.NewDecoder(request.Body).Decode(&sent); err != nil {
 		answer(response, http.StatusBadRequest, trouble{Problem: notAnArrangement})
-		return nil, false
+		return arrangement{}, false
 	}
-	return sent.Rows, true
+	return sent, true
 }
 
 func (e Editor) showArrangement(response http.ResponseWriter, request *http.Request) {
 	if rows, understood := arrangementIn(response, request); understood {
-		answer(response, http.StatusOK, e.look(rows))
+		answer(response, http.StatusOK, e.look(rows.Rows))
 	}
 }
 
@@ -113,7 +116,7 @@ func (e Editor) saveArrangement(response http.ResponseWriter, request *http.Requ
 	if !understood {
 		return
 	}
-	problem, err := e.save(rows)
+	problem, err := e.save(rows.Rows, rows.Monitors)
 	switch {
 	case err != nil:
 		answer(response, http.StatusInternalServerError, trouble{Problem: err.Error()})

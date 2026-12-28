@@ -33,6 +33,20 @@ func (h *hold) take() {
 func (h *hold) letGo() {
 	h.state.Lock()
 	defer h.state.Unlock()
+	h.releaseLocked()
+}
+
+// Move the hidden cursor before showing it. A concurrent tap callback must
+// not pin the pointer back to its old location between those operations.
+func (h *hold) letGoAt(at Point) {
+	h.state.Lock()
+	defer h.state.Unlock()
+	h.cursor = at
+	h.holdingScreen.PlaceCursor(at)
+	h.releaseLocked()
+}
+
+func (h *hold) releaseLocked() {
 	h.taken = false
 	if h.hidden {
 		h.hidden = false

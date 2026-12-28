@@ -806,3 +806,26 @@ func TestEverySavedDeskOfThreeMachinesIsReadBackAsItWasArranged(t *testing.T) {
 		}
 	}
 }
+
+func TestMonitorSaveAndOverlap(t *testing.T) {
+	opened := openPage(t, "desk")
+	a := arrangement{Rows: [][]string{{"desk", ownName}}, Monitors: layout.Monitors{
+		{Machine: ownName, ID: "Mac-1", W: 1920, H: 1080},
+		{Machine: "desk", ID: "DP-1", W: 1920, H: 1080, Y: -1080},
+	}}
+	body, _ := json.Marshal(a)
+	if res := opened.ask(http.MethodPost, "/save", string(body)); res.Code != 200 {
+		t.Fatal(res.Body)
+	}
+	var got desk
+	res := opened.ask(http.MethodGet, "/desk", "")
+	if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil || !slices.Equal(a.Monitors, got.Monitors) {
+		t.Fatal(res.Body)
+	}
+	a.Monitors[1].Y++
+	body, _ = json.Marshal(a)
+	if res := opened.ask(http.MethodPost, "/save", string(body)); res.Code != 422 {
+		t.Fatal(res.Body)
+	}
+	opened.expectFile(t, layout.Draw(a.Rows)+got.Monitors.Text())
+}

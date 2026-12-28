@@ -77,11 +77,38 @@ button {
   font: inherit;
   padding: 0.25rem 0.75rem;
 }
+body.displays {max-width:960px;margin:4vh auto;padding:0 20px;color:#162938;background:#f6f8fa}
+.displays h1 {font-size:1.65rem;letter-spacing:-.04em;margin-bottom:4px}
+.displays #editor,.displays #neighbours {display:none}
+#plane {height:clamp(310px,53vh,570px);position:relative;overflow:hidden;border:1px solid #cfdae1;border-radius:16px;background:radial-gradient(#d3dee5 1px,transparent 1px) 0 0/16px 16px,#fff}
+#plane button {position:absolute;white-space:pre-line;line-height:1.65;font-size:clamp(10px,1.5vw,15px);padding:0;border-radius:10px;cursor:grab;touch-action:none;user-select:none;color:#11493f;background:#d7f4ea;border:2px solid #419c87;box-shadow:0 3px 6px #182d4312}
+#plane button.local {color:#183f74;background:#dceaff;border-color:#5081cd}
+#plane button:focus {z-index:2;outline:3px solid #13293d;outline-offset:1px}
+#plane button:active {cursor:grabbing}
+#plane strong {display:block;font-size:1.18em}
+.displays button {border:1px solid #bccbd6;background:white;padding:8px 18px;border-radius:8px;cursor:pointer}
+.displays #save {background:#154d9b;color:white;border-color:#154d9b}
+.displays #save:disabled {opacity:.45}
+.displays p {color:#506577;font-size:14px}
+.displays #problem {color:#a33821}
+#position {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+#position input {width:76px;padding:7px;border:1px solid #bccbd6;border-radius:6px}
+#reset {margin-left:auto}
 </style>
 </head>
 <body>
 <h1>Layout of the desk</h1>
 <p id="comments" hidden>The layout file has comments. Saving does not keep them.</p>
+<section id="displays" hidden>
+  <p>Drag displays to align their edges. Blue displays belong to this Mac. Green displays are remote. Use arrow keys for fine adjustments.</p>
+  <div id="plane"></div>
+  <div id="position"><strong id="selection"></strong>
+    <label>X <input id="posX" type="number" min="-1000000" max="1000000"></label>
+    <label>Y <input id="posY" type="number" min="-1000000" max="1000000"></label>
+    <button id="reset" type="button">Reset positions</button>
+  </div>
+  <p>Only shared edges connect machines. Keep displays on this Mac aligned with macOS Display settings.</p>
+</section>
 <div id="editor">
   <section id="desk-area" aria-labelledby="desk-title">
     <h2 id="desk-title">Desk</h2>
@@ -118,6 +145,93 @@ let own = '';
 let machines = [];
 let rows = [];
 let held = '';
+
+let monitors = [];
+function displayEditor(list) {
+  document.body.classList.add('displays');
+  document.querySelector('h1').textContent = 'Display layout';
+  document.getElementById('displays').hidden = false;
+  const plane = document.getElementById('plane');
+  const axis = ['X','Y'].map(k => document.getElementById('pos'+k));
+  monitors = list.map(m => ({...m}));
+  let selected = 0, scale, left, top;
+  const boxes = monitors.map((m,i) => {
+    const box = document.createElement('button');
+    const title = document.createElement('strong');
+    title.textContent = m.ID;
+    box.append(title, m.W+' × '+m.H);
+    if (m.Machine === own) box.className = 'local';
+    box.title = m.Machine+' · '+m.ID;
+    box.onfocus = () => select(i);
+    box.onkeydown = e => {
+      const delta = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      m.X += delta[0]*(e.shiftKey?10:1);
+      m.Y += delta[1]*(e.shiftKey?10:1);
+      render(true);
+    };
+    box.onpointerdown = e => {
+      if (e.button !== 0) return;
+      select(i);
+      box.setPointerCapture(e.pointerId);
+      const x=m.X, y=m.Y;
+      box.onpointermove = ev => {
+        function snap(value,coord,size) {
+          let best=14/scale, result=value;
+          for (const n of monitors) if (n!==m) {
+            for (const v of [n[coord], n[coord]+n[size], n[coord]-m[size], n[coord]+n[size]-m[size]]) {
+              if (Math.abs(v-value)<best) {best=Math.abs(v-value);result=v;}
+            }
+          }
+          return result;
+        }
+        m.X=snap(Math.round(x+(ev.clientX-e.clientX)/scale),'X','W');
+        m.Y=snap(Math.round(y+(ev.clientY-e.clientY)/scale),'Y','H');
+        render(false);
+      };
+      box.onlostpointercapture = () => {box.onpointermove=null;render(true);};
+    };
+    plane.append(box);
+    return box;
+  });
+  function select(i) {
+    selected=i;
+    const m=monitors[i];
+    document.getElementById('selection').textContent=m.Machine+' · '+m.ID;
+    axis[0].value=m.X;
+    axis[1].value=m.Y;
+  }
+  function render(fit) {
+    if (fit) {
+      const x=Math.min(...monitors.map(m=>m.X)), y=Math.min(...monitors.map(m=>m.Y));
+      const w=Math.max(...monitors.map(m=>m.X+m.W))-x, h=Math.max(...monitors.map(m=>m.Y+m.H))-y;
+      scale=Math.min((plane.clientWidth-56)/w,(plane.clientHeight-56)/h);
+      left=(plane.clientWidth-w*scale)/2-x*scale;
+      top=(plane.clientHeight-h*scale)/2-y*scale;
+    }
+    let overlap=false;
+    monitors.forEach((m,i)=>{
+      Object.assign(boxes[i].style,{left:(left+m.X*scale+2)+'px',top:(top+m.Y*scale+2)+'px',
+        width:Math.max(1,m.W*scale-4)+'px',height:Math.max(1,m.H*scale-4)+'px'});
+      if(monitors.some(n=>n!==m && m.X<n.X+n.W && n.X<m.X+m.W && m.Y<n.Y+n.H && n.Y<m.Y+m.H)) overlap=true;
+    });
+    select(selected);
+    problem.textContent=overlap?'Displays overlap. Move them apart before saving.':'';
+    saveButton.disabled=overlap;
+    saved.textContent='';
+  }
+  axis.forEach((el,i)=>el.onchange=()=>{
+    if (el.value && el.validity.valid) monitors[selected][i?'Y':'X']=Number(el.value);
+    render(true);
+  });
+  document.getElementById('reset').onclick=()=>{
+    monitors.forEach((m,i)=>Object.assign(m,list[i]));
+    render(true);
+  };
+  window.addEventListener('resize',()=>render(true));
+  render(true);
+}
 
 async function ask(method, path, body) {
   const response = await fetch(path + '?token=' + encodeURIComponent(token), {
@@ -269,7 +383,7 @@ function show(view) {
 acceptsDrops(tray, putHeldInTray);
 
 saveButton.addEventListener('click', function () {
-  unlessLanhopStopped(ask('POST', '/save', {rows: rows}).then(function (answer) {
+  unlessLanhopStopped(ask('POST', '/save', {rows,monitors}).then(function (answer) {
     if (!answer.ok) {
       problem.textContent = answer.problem;
       return;
@@ -294,6 +408,7 @@ unlessLanhopStopped(ask('GET', '/desk').then(function (found) {
   machines = found.machines;
   comments.hidden = !found.comments;
   show(found);
+  if (found.monitors?.length) displayEditor(found.monitors);
 }));
 </script>
 </body>

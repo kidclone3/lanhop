@@ -94,12 +94,15 @@ func (e Editor) look(rows [][]string) view {
 	return seen
 }
 
-func (e Editor) save(rows [][]string) (problem string, err error) {
-	text, _, problem := e.understood(rows)
+func (e Editor) save(rows [][]string, monitors layout.Monitors) (problem string, err error) {
+	text, parsed, problem := e.understood(rows)
 	if problem != "" {
 		return problem, nil
 	}
-	return "", replaceFile(e.Path, text)
+	if err := monitors.Validate(parsed); err != nil {
+		return err.Error(), nil
+	}
+	return "", replaceFile(e.Path, text+monitors.Text())
 }
 
 func replaceFile(path, contents string) error {

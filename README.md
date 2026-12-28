@@ -243,6 +243,30 @@ lanhop layout --edit
 - The page is served to this machine alone, at an address with a secret that changes on every run, and it works with no internet connection.
 - On a machine with no browser, write the file by hand.
 
+### Per-monitor layouts
+
+On the sharing Mac, keep the machine grid as a fallback and append one
+`#@monitors ` line containing a JSON array. See
+[the four-display example](docs/four-displays.layout). Replace the machine
+names with those printed by `lanhop layout`. Each monitor has a unique ID
+within its machine. W and H are its width and height after rotation.
+NativeX and NativeY are its top-left position within the operating system,
+in macOS points or Linux desktop pixels. X and Y are its top-left position
+on the physical desk. Coordinates grow right and down.
+
+Use this build's `lanhop layout --edit` to drag the displays or enter exact
+X and Y values. The editor snaps matching edges. The shared part of an edge
+preserves the pointer's offset in pixels. The first outward movement at a shared
+edge switches focus in either direction. Corner and drag protections still
+apply. Hold Control on the Mac while moving to the menu bar to stay local.
+
+macOS controls movement between its own displays, so keep their
+relative positions consistent with System Settings. Update the native
+coordinates by hand after changing resolutions or rearranging displays in
+the OS. This mode assumes the receiver maps absolute input to the entire
+desktop. The original app reads only the fallback grid and its editor will
+discard the monitor line on save.
+
 ## Permissions
 
 lanhop reads and creates keyboard and mouse input, and every system asks you to allow that first:

@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
@@ -70,6 +71,7 @@ func (p Problems) Error() string {
 type place struct{ row, column, line int }
 
 type Layout struct {
+	Monitors  Monitors
 	rows      [][]string
 	places    map[string]place
 	commented bool
@@ -85,6 +87,12 @@ func Parse(source io.Reader, known func(name string) bool) (*Layout, error) {
 	named := false
 	for index, text := range strings.Split(string(contents), "\n") {
 		line := index + 1
+		if spec, ok := strings.CutPrefix(text, MonitorPrefix); ok {
+			if parsed.Monitors != nil || json.Unmarshal([]byte(spec), &parsed.Monitors) != nil || len(parsed.Monitors) == 0 {
+				return nil, Problems{{Line: line, Cause: "invalid or repeated monitor list"}}
+			}
+			continue
+		}
 		cells, commented := cellsOf(text)
 		parsed.commented = parsed.commented || commented
 		if len(cells) == 0 {
@@ -117,6 +125,9 @@ func Parse(source io.Reader, known func(name string) bool) (*Layout, error) {
 	}
 	if len(problems) > 0 {
 		return nil, problems
+	}
+	if err := parsed.Monitors.Validate(parsed); err != nil {
+		return nil, Problems{{Cause: err.Error()}}
 	}
 	return parsed, nil
 }
@@ -209,6 +220,12 @@ func Draw(rows [][]string) string {
 
 func (l *Layout) Describe() string {
 	var text strings.Builder
+	if len(l.Monitors) > 0 {
+		for _, m := range l.Monitors {
+			fmt.Fprintf(&text, "%s: %s %dx%d at (%d,%d), native (%d,%d)\n", m.Machine, m.ID, m.W, m.H, m.X, m.Y, m.NativeX, m.NativeY)
+		}
+		return text.String()
+	}
 	text.WriteString(Draw(l.rows) + "\n")
 	for _, machine := range l.Machines() {
 		fmt.Fprintf(&text, "%s: %s\n", machine, l.NeighboursOf(machine))

@@ -123,6 +123,7 @@ type Sharer struct {
 	now                func() time.Time
 	ownEdges           *edge.Watcher
 	remoteEdges        *edge.Watcher
+	monitorEdges       *edge.Watcher
 	remoteCursor       *cursor
 	moved              movement
 	heldHere           keystate.Tracker
@@ -140,6 +141,10 @@ type Sharer struct {
 }
 
 func New(capture Capture, trusted Trusted, detector *hotkey.Detector, edges EdgeSwitching) *Sharer {
+	// Mapped displays behave like adjacent screens in either direction.
+	// The watcher still enforces corners, held buttons and the drag delay.
+	monitorWatch := edges.Watch
+	monitorWatch.PushTime = 0
 	return &Sharer{
 		capture:            capture,
 		trusted:            trusted,
@@ -155,6 +160,7 @@ func New(capture Capture, trusted Trusted, detector *hotkey.Detector, edges Edge
 		now:                time.Now,
 		ownEdges:           edge.New(edges.Watch),
 		remoteEdges:        watcherOfRemoteDesktops(edges.Watch),
+		monitorEdges:       edge.New(monitorWatch),
 		inbox:              newInbox(),
 		announced:          make(map[Conn]announcement),
 		docks:              make(map[string]edge.Side),

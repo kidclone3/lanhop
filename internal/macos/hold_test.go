@@ -369,3 +369,16 @@ func TestEveryHideIsUndoneWhenTheInputIsTakenAndGivenBackFromSeveralGoroutinesAt
 		t.Errorf("after the last time the input was given back: hidden %v, hides %d, shows %d, want a visible cursor and a show for every hide", hidden, hides, shows)
 	}
 }
+
+func TestMappedReturnUnpinsAndShowsAtDestination(t *testing.T) {
+	mac := macWithTheCursorAt(whereTheCursorWas, everything)
+	mac.hold.take()
+	dest := Point{X: 20, Y: 540}
+	mac.hold.letGoAt(dest)
+	if hidden, _, shows := mac.pointer.visibility(); hidden || shows != 1 || mac.pointer.Cursor() != dest {
+		t.Fatal("cursor not restored at destination")
+	}
+	if mac.mouseMoves(TypeMouseMoved, 8, 0) || mac.pointer.Cursor().X != 28 {
+		t.Fatal("first local movement was lost")
+	}
+}
