@@ -301,6 +301,12 @@ func shareUntil(done context.Context, capture sharer.Capture, address string, st
 	}
 	announced := new(features.Set)
 	machine := sharer.New(capture, trusted, detector, edgesOfTheCentral(own, desk.Layout, announced, runtime.GOOS))
+	if h, ok := capture.(interface{ EnableHandy(func(string)) }); ok {
+		if peer, host := os.Getenv("LANHOP_HANDY_PEER"), os.Getenv("LANHOP_HANDY_SSH"); peer != "" && host != "" && !strings.HasPrefix(host, "-") {
+			machine.EnableHandy(peer, handyTransfer(host, directory, stdout))
+			h.EnableHandy(machine.Dictated)
+		}
+	}
 	desk.ownEdges = machine.OwnScreenHasEdges()
 	report := newDeskStatus(openStatus(), time.Now, trusted)
 	defer report.stop()

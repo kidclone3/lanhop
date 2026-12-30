@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"runtime/cgo"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -133,6 +134,7 @@ func (Quartz) Displays() []Rect {
 }
 
 type Tap struct {
+	handy    atomic.Pointer[handyRoute]
 	native   *C.lanhopTap
 	handle   cgo.Handle
 	keeps    func(Observation) bool
@@ -228,6 +230,11 @@ func lanhopObserved(handle C.uintptr_t, seen *C.lanhopObservation) C.bool {
 		PointsHorizontal: float64(seen.pointsHorizontal),
 		Continuous:       bool(seen.continuous),
 		Marker:           int64(seen.marker),
+	}
+	if route := tap.handy.Load(); route != nil {
+		if handled, swallow := route.filter(observation, int32(seen.sourcePID)); handled {
+			return C.bool(swallow)
+		}
 	}
 	return C.bool(tap.take(observation))
 }

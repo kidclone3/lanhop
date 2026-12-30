@@ -13,6 +13,7 @@ os.environ["GDK_BACKEND"] = "x11"
 import gi
 
 gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 if not Gtk.init_check()[0]:
@@ -69,6 +70,38 @@ def receive(fd, condition):
             GLib.timeout_add(500, lambda: cb.set_text("Ubuntu test 中文", -1))
     return True
 
+
+# Keep the temporary transcript out of normal clipboard synchronization.
+def dictate(text, ready):
+    global last
+    ok, targets = cb.wait_for_targets()
+    sensitive = {"x-kde-passwordManagerHint", "text/uri-list", "x-special/gnome-copied-files"}
+    previous = None
+    if ok and not any(t.name() in sensitive for t in targets):
+        previous = cb.wait_for_text()
+    last = text
+    cb.set_text(text, -1)
+    Gdk.Display.get_default().sync()
+
+    def restore():
+        global last
+        if last == text and cb.wait_for_text() == text:
+            last = previous
+            if previous is None:
+                cb.clear()
+            else:
+                cb.set_text(previous, -1)
+        return False
+
+    GLib.timeout_add(800, restore)
+    if cb.wait_for_text() == text:
+        ready.set()
+    return False
+
+
+if not test and os.path.isfile(os.path.join(os.path.dirname(__file__), "handy.py")):
+    import handy
+    handy.listen(lambda text, ready: GLib.idle_add(dictate, text, ready))
 
 cb.connect("owner-change", changed)
 GLib.io_add_watch(0, GLib.IO_IN | GLib.IO_HUP, receive)

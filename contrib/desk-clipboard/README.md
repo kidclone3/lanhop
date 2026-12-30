@@ -69,3 +69,26 @@ rm -f "$HOME/Library/LaunchAgents/local.deskclipboard.sync.plist"
 rm -f "$HOME/Library/Application Support/DeskClipboard/standalone/DeskClipboard"
 ssh ubuntu-desk 'rm -f ~/.local/lib/desk-clipboard/peer.py'
 ```
+
+## Handy dictation on the sharing Mac
+
+This optional integration targets Handy 0.10.3 in /Applications with the
+Right Command shortcut and its standard Command-V output. Keep auto-submit
+off. The Mac keeps the Right Command shortcut local. On the selected Ubuntu
+peer, Left Command acts as Control. The handoff sends Ctrl+V once the GTK
+peer confirms that it has prepared the transcript. Use a text field that
+accepts that shortcut. A terminal may need Ctrl+Shift+V instead.
+
+Install the regular clipboard helper first. Copy both peer.py and handy.py
+to the Ubuntu user's ~/.local/lib/desk-clipboard directory with permissions
+0600, then restart the clipboard helper. Set LANHOP_HANDY_PEER to the
+paired name and LANHOP_HANDY_SSH to the matching trusted SSH alias in the
+Mac sharing process's environment. Restart the updated Mac app. macOS may
+require fresh Accessibility permission after rebuilding.
+
+The transcript goes over SSH to the current Ubuntu clipboard, visible to
+other apps there. The helper attempts to restore previous plain text after
+800 ms. It cannot restore rich formats, images or files. Stay focused in the
+intended field until the paste completes. Changing machines during the SSH
+transfer cancels the shortcut. The destination at the start of transcription
+is not locked. Turning off clipboard sharing disables the transfer.

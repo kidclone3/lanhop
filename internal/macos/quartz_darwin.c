@@ -245,6 +245,7 @@ static CGEventRef observe(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 		.pointsHorizontal = CGEventGetDoubleValueField(event, kCGScrollWheelEventPointDeltaAxis2),
 		.continuous = CGEventGetIntegerValueField(event, kCGScrollWheelEventIsContinuous) != 0,
 		.marker = CGEventGetIntegerValueField(event, kCGEventSourceUserData),
+ .sourcePID = CGEventGetIntegerValueField(event,kCGEventSourceUnixProcessID),
 		.autorepeat = CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat) != 0,
 	};
 	bool keep = lanhopObserved(tap->handle, &seen);

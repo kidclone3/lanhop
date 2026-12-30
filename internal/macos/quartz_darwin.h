@@ -39,6 +39,7 @@ typedef struct {
 	double pointsHorizontal;
 	bool continuous;
 	int64_t marker;
+ int32_t sourcePID;
 	bool autorepeat;
 } lanhopObservation;
 

@@ -104,6 +104,10 @@ func (noClipboard) FocusLeaves(Conn)                 {}
 func (noClipboard) FocusArrives(Conn)                {}
 
 type Sharer struct {
+	handyPeer          string
+	preparePaste       Prepare
+	pasteCancel        context.CancelFunc
+	controlSources     byte
 	capture            Capture
 	trusted            Trusted
 	detector           *hotkey.Detector
@@ -256,6 +260,10 @@ func (s *Sharer) follow(captured event.Event) error {
 }
 
 func (s *Sharer) forward(captured event.Event) error {
+	captured, keep := s.deskKey(captured)
+	if !keep {
+		return nil
+	}
 	switch {
 	case isEndOfReport(captured):
 		return s.endReport()
@@ -351,6 +359,8 @@ func (s *Sharer) leaveFocused(how leaving) {
 	} else if len(farewell) > 0 {
 		farewell = append(farewell, event.Sync())
 	}
+	s.cancelPaste()
+	s.controlSources = 0
 	s.focused, s.unsent, s.remoteCursor, s.moved = nil, nil, nil, movement{}
 	s.clipboard.FocusLeaves(left)
 	if left.Send(append(farewell, event.Leave())...) != nil {
@@ -427,6 +437,8 @@ func (s *Sharer) takeFocusFrom(conn Conn) error {
 		return nil
 	}
 	s.endDrag()
+	s.cancelPaste()
+	s.controlSources = 0
 	s.focused, s.unsent, s.heldOnFocused = nil, nil, keystate.Tracker{}
 	s.remoteCursor, s.moved = nil, movement{}
 	s.clipboard.FocusArrives(nil)
