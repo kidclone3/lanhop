@@ -27,6 +27,7 @@ Usage:
   lanhop peers           list the machines this one trusts
   lanhop forget NAME     stop trusting a machine
   lanhop layout          show where the layout file is and how lanhop understands it
+  lanhop layout --json   print the local name, layout rows and monitors as JSON
   lanhop layout --edit   arrange the machines on the desk by dragging them, in a browser
   lanhop clipboard       say whether copies move between this machine and the others: on, off,
                          or "on for text, off for files"

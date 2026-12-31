@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -405,6 +406,32 @@ func TestHelpNamesTheLayoutCommandAndSaysWhatTheLayoutFileIs(t *testing.T) {
 	for _, mention := range []string{"lanhop layout ", "The layout file draws the desk", "a dot for an empty place"} {
 		if !strings.Contains(stdout.String(), mention) {
 			t.Errorf("help does not mention %q", mention)
+		}
+	}
+}
+
+func TestMenuLayoutJSON(t *testing.T) {
+	file := layoutFileIn(useConfigDirectory(t))
+	own := pairing.OwnName()
+	for _, placed := range []bool{false, true} {
+		if placed {
+			file.save(t, own+"\n"+layout.Monitors{{Machine: own, ID: "screen", X: -800, W: 800, H: 600}}.Text())
+		}
+		var out bytes.Buffer
+		if err := showLayout([]string{"--json"}, &out); err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Own      string
+			Rows     [][]string
+			Monitors layout.Monitors
+		}
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Own != own || (!placed && (len(got.Rows) != 0 || len(got.Monitors) != 0)) ||
+			(placed && (len(got.Rows) != 1 || got.Rows[0][0] != own || len(got.Monitors) != 1 || got.Monitors[0].X != -800)) {
+			t.Fatalf("unexpected layout: %s", out.String())
 		}
 	}
 }

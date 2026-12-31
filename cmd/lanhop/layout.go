@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -104,6 +105,7 @@ func describedFor(own string, desk *layout.Layout) string {
 func showLayout(args []string, stdout io.Writer) error {
 	flags := flag.NewFlagSet("layout", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	asJSON := flags.Bool("json", false, "")
 	edit := flags.Bool("edit", false, "")
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stdout, usage)
@@ -113,6 +115,9 @@ func showLayout(args []string, stdout io.Writer) error {
 	}
 	if flags.NArg() > 0 {
 		return usageError("layout takes no argument besides --edit")
+	}
+	if *edit && *asJSON {
+		return usageError("choose either --edit or --json")
 	}
 	if *edit {
 		interrupted, stopWaiting := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
@@ -129,18 +134,30 @@ func showLayout(args []string, stdout io.Writer) error {
 	}
 	path := filepath.Join(directory, layoutFileName)
 	own := pairing.OwnName()
-	fmt.Fprintf(stdout, layoutFileIs, path)
+	if !*asJSON {
+		fmt.Fprintf(stdout, layoutFileIs, path)
+	}
 
 	desk, err := readLayout(path, knownOnThisDesk(own, trusted))
 	var problems layout.Problems
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		fmt.Fprintf(stdout, noLayoutFileYet, own)
-		return nil
+		if !*asJSON {
+			fmt.Fprintf(stdout, noLayoutFileYet, own)
+			return nil
+		}
+		desk = &layout.Layout{}
 	case errors.As(err, &problems):
 		return fmt.Errorf(layoutCannotBeUsed, indented(problems), own)
 	case err != nil:
 		return err
+	}
+	if *asJSON {
+		return json.NewEncoder(stdout).Encode(struct {
+			Own      string
+			Rows     [][]string
+			Monitors layout.Monitors
+		}{own, desk.Rows(), desk.Monitors})
 	}
 	fmt.Fprint(stdout, describedFor(own, desk))
 	return nil

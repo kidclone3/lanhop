@@ -243,6 +243,19 @@ lanhop layout --edit
 - The page is served to this machine alone, at an address with a secret that changes on every run, and it works with no internet connection.
 - On a machine with no browser, write the file by hand.
 
+### Mac menu bar
+
+With macOS 13 or later, Go and the Xcode command line tools, run these commands from the project root.
+
+```sh
+packaging/macos/menu/build.sh
+open "dist/LanHop Menu.app"
+```
+
+Click the two displays in the menu bar to see the saved layout. **Edit Layout** opens the drag editor in your browser. Save your changes and press Done. **Settings** controls clipboard sharing, file transfers and the display sizes shown in the preview. Sharing changes take effect the next time you switch machines.
+
+The app includes its own copy of the CLI and reads the same configuration as lanhop. It uses `lanhop layout --json` for the preview. **Quit Menu** leaves your sharing or receiving service running.
+
 ### Per-monitor layouts
 
 On the sharing Mac, keep the machine grid as a fallback and append one
