@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>DeskHands</string>
+<key>CFBundleIdentifier</key><string>local.lanhop.DeskHands</string>
+<key>CFBundleName</key><string>Desk Hands</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>11</string>
+<key>NSCameraUsageDescription</key><string>Track your hand locally to move the pointer and click. No video is saved.</string>
+</dict></plist>
