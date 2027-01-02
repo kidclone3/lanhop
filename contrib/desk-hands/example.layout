@@ -1,0 +1,2 @@
+ubuntu  mac
+#@monitors [{"Machine":"mac","ID":"Mac-1","X":0,"Y":0,"W":1920,"H":1080,"NativeX":-1920,"NativeY":-1080},{"Machine":"mac","ID":"Mac-2","X":1920,"Y":0,"W":1920,"H":1080,"NativeX":0,"NativeY":-1080},{"Machine":"mac","ID":"MacBook","X":1920,"Y":1080,"W":1470,"H":956,"NativeX":0,"NativeY":0},{"Machine":"ubuntu","ID":"DP-1","X":0,"Y":-1080,"W":1920,"H":1080,"NativeX":1080,"NativeY":0},{"Machine":"ubuntu","ID":"HDMI-1","X":-1080,"Y":-495,"W":1080,"H":1920,"NativeX":0,"NativeY":585}]
