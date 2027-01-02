@@ -1,0 +1,7 @@
+[Unit]
+Description=Retry LanHop unless its receiver is already connected
+
+[Service]
+Type=oneshot
+ExecCondition=/bin/sh -c '! /usr/bin/systemctl is-active --quiet lanhop.service || ! /usr/bin/grep -qx state=connected /var/lib/lanhop/.config/lanhop/status'
+ExecStart=/usr/bin/systemctl restart lanhop.service

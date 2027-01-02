@@ -1,0 +1,6 @@
+[Service]
+Environment=LANHOP_PEER=mac
+Environment=LANHOP_DOCK=192.168.1.180
+Environment=LANHOP_WIFI=192.168.1.108
+ExecStart=
+ExecStart=/usr/bin/python3 -I /usr/local/lib/lanhop-failover.py

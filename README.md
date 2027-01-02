@@ -252,7 +252,12 @@ packaging/macos/menu/build.sh
 open "dist/LanHop Menu.app"
 ```
 
-Click the two displays in the menu bar to see the saved layout. **Edit Layout** opens the drag editor in your browser. Save your changes and press Done. **Settings** controls clipboard sharing, file transfers and the display sizes shown in the preview. Sharing changes take effect the next time you switch machines.
+Click the two displays in the menu bar to see the layout. In per-monitor mode the preview hides disconnected machines when the sharing service reports their status. The editor keeps their positions for reconnection. **Edit Layout** opens the drag editor in your browser. Save your changes and press Done. **Settings** controls clipboard sharing, file transfers and the display sizes shown in the preview. Sharing changes take effect the next time you switch machines.
+
+**Reload** also retries a disconnected Ubuntu receiver when the sharing
+LaunchAgent specifies `LANHOP_HANDY_PEER` and `LANHOP_HANDY_SSH`. This uses
+the [optional Ubuntu reconnect trigger](contrib/receiver-failover/README.md#manual-reconnect-from-the-mac).
+Automatic preview refreshes leave the receiver alone.
 
 The app includes its own copy of the CLI and reads the same configuration as lanhop. It uses `lanhop layout --json` for the preview. **Quit Menu** leaves your sharing or receiving service running.
 
@@ -273,10 +278,15 @@ preserves the pointer's offset in pixels. The first outward movement at a shared
 edge switches focus in either direction. Corner and drag protections still
 apply. Hold Control on the Mac while moving to the menu bar to stay local.
 
-macOS controls movement between its own displays, so keep their
-relative positions consistent with System Settings. Update the native
-coordinates by hand after changing resolutions or rearranging displays in
-the OS. This mode assumes the receiver maps absolute input to the entire
+While LanHop Menu is running, it checks the local displays at launch, on
+refresh and after macOS display changes. In a per-monitor layout it follows
+macOS positions and sizes, keeping the first external display in reading
+order anchored on the desk. Use an ID starting with `MacBook` for the
+built-in screen. The menu saves the previous layout as
+`layout.before-display-sync` and leaves remote monitors in place. If the
+new positions overlap a remote screen, use **Edit Layout** to make room.
+Reopen any editor that was open during a display change before saving.
+Without the menu app, update native coordinates by hand. This mode assumes the receiver maps absolute input to the entire
 desktop. The original app reads only the fallback grid and its editor will
 discard the monitor line on save.
 

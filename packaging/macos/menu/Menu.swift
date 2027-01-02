@@ -1,10 +1,6 @@
 import SwiftUI
 
-struct Display: Decodable {
-    let Machine, ID: String
-    let X, Y, W, H: CGFloat
-    var rect: CGRect { CGRect(x: X, y: Y, width: W, height: H) }
-}
+import Combine
 
 struct Desk: Decodable {
     let Own: String
@@ -65,16 +61,48 @@ final class MenuModel: ObservableObject {
     @Published var busy = false
     @Published var error: String?
     @Published var editing = false
+    @Published var reconnectMessage: String?
     private var editor: Process?
 
-    func refresh() async {
-        guard !busy else { return }
+    private var observer: AnyCancellable?
+    private var pending = false
+
+    init() {
+        observer = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .debounce(for: .seconds(2), scheduler: RunLoop.main)
+            .sink { [weak self] _ in Task { await self?.refresh() } }
+        Task { await refresh() }
+    }
+
+    func refresh(reconnect: Bool = false) async {
+        guard !busy else { pending = true; return }
         busy = true
-        defer { busy = false }
+        defer {
+            busy = false
+            if pending {
+                pending = false
+                Task { await refresh() }
+            }
+        }
         error = nil
+        reconnectMessage = nil
+        if reconnect, let receiver = Reconnect.configured() {
+            if !receiver.connected() { reconnectMessage = "Reconnecting to Ubuntu…" }
+            reconnectMessage = await receiver.retry()
+        }
         do {
             let data = try await Helper.run("layout", "--json")
-            desk = try JSONDecoder().decode(Desk.self, from: data)
+            let saved = try JSONDecoder().decode(Desk.self, from: data)
+            desk = saved
+            let dir = DisplaySync.directory
+            if let monitors = saved.Monitors, !monitors.isEmpty {
+                let current = try DisplaySync.update(monitors, own: saved.Own,
+                    at: dir.appendingPathComponent("layout"), screens: DisplaySync.screens())
+                let status = try? String(contentsOf: dir.appendingPathComponent("status"), encoding: .utf8)
+                let connected = status.flatMap(DisplaySync.connected)
+                let visible = current.filter { $0.Machine == saved.Own || connected?.contains($0.Machine) != false }
+                desk = Desk(Own: saved.Own, Rows: saved.Rows, Monitors: visible)
+            }
         } catch {
             desk = nil
             self.error = error.localizedDescription
@@ -170,7 +198,7 @@ struct DeskMap: View {
             .padding(12)
             .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], alignment: .leading) {
-                ForEach(desk.machines, id: \.self) { machine in
+                ForEach(desk.machines.filter { name in displays.contains { $0.Machine == name } }, id: \.self) { machine in
                     HStack(spacing: 6) {
                         Circle().fill(desk.color(machine)).frame(width: 9, height: 9)
                         Text(machine == desk.Own ? "This Mac" : machine).lineLimit(1).help(machine)
@@ -219,6 +247,10 @@ struct MenuContent: View {
                 Text(model.busy ? "Loading layout…" : "Open the editor to arrange your first desk.")
                     .foregroundStyle(.secondary)
             }
+            if let message = model.reconnectMessage {
+                Text(message).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let error = model.error {
                 Text(error).foregroundStyle(.red).lineLimit(5).help(error)
             }
@@ -226,9 +258,10 @@ struct MenuContent: View {
             HStack {
                 Button(model.editing ? "Stop Editor" : "Edit Layout…") { model.edit() }
                     .buttonStyle(.borderedProminent)
-                Button { Task { await model.refresh() } } label: {
+                Button { Task { await model.refresh(reconnect: true) } } label: {
                     Image(systemName: "arrow.clockwise")
-                }.disabled(model.busy).help("Refresh")
+                }.disabled(model.busy).help("Reload layout and reconnect Ubuntu if disconnected")
+                    .accessibilityLabel("Reload and reconnect if disconnected")
                 Spacer()
                 Button("Quit Menu") { NSApp.terminate(nil) }
             }
@@ -240,7 +273,7 @@ struct MenuContent: View {
 
 @main
 struct LanHopMenu: App {
-    @StateObject private var model = MenuModel()
+    private let model = MenuModel()
     var body: some Scene {
         MenuBarExtra("LanHop", systemImage: "display.2") {
             MenuContent(model: model)

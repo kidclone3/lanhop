@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for a LanHop reconnect request
+
+[Path]
+PathChanged=/var/lib/lanhop-reconnect/request
+
+[Install]
+WantedBy=multi-user.target
